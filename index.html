@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>De of het?</title>
+<style>
+  :root { --de: #2563eb; --het: #d97706; --bg: #f6f5f2; --fg: #1f2328; --muted: #6b7280; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 24px; padding: 24px;
+    font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--fg);
+  }
+  .status { color: var(--muted); font-size: 15px; }
+  .card {
+    width: min(420px, 100%); aspect-ratio: 3 / 2; perspective: 1000px; cursor: pointer;
+    user-select: none; -webkit-tap-highlight-color: transparent;
+  }
+  .inner { position: relative; width: 100%; height: 100%; transition: transform .45s; transform-style: preserve-3d; }
+  .card.flipped .inner { transform: rotateY(180deg); }
+  .face {
+    position: absolute; inset: 0; backface-visibility: hidden; border-radius: 16px; background: #fff;
+    box-shadow: 0 2px 12px rgba(0,0,0,.08); display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 8px; padding: 16px; text-align: center;
+  }
+  .back { transform: rotateY(180deg); border-top: 8px solid var(--accent, #ccc); }
+  .noun { font-size: 40px; font-weight: 600; }
+  .article { font-size: 48px; font-weight: 700; color: var(--accent); }
+  .meaning { color: var(--muted); font-size: 17px; }
+  .verdict { font-size: 15px; font-weight: 600; min-height: 1.2em; }
+  .buttons { display: flex; gap: 16px; }
+  button {
+    font: inherit; font-size: 20px; font-weight: 600; padding: 14px 32px; border: 0; border-radius: 12px;
+    color: #fff; cursor: pointer;
+  }
+  button:disabled { opacity: .35; cursor: default; }
+  #btn-de { background: var(--de); }
+  #btn-het { background: var(--het); }
+  #btn-next { background: var(--fg); }
+  .hint { color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+  <div class="status" id="status"></div>
+
+  <div class="card" id="card">
+    <div class="inner">
+      <div class="face front">
+        <div class="noun" id="front-noun"></div>
+        <div class="meaning" id="front-meaning"></div>
+      </div>
+      <div class="face back">
+        <div class="article" id="back-article"></div>
+        <div class="noun" id="back-noun"></div>
+        <div class="verdict" id="verdict"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="buttons" id="answer-buttons">
+    <button id="btn-de">de</button>
+    <button id="btn-het">het</button>
+  </div>
+  <div class="buttons" id="next-buttons" hidden>
+    <button id="btn-next">Next →</button>
+  </div>
+
+  <div class="hint">Keys: D = de · H = het · Space = flip / next. Missed words come back later.</div>
+
+<script src="words.js"></script>
+<script>
+  const cards = WORDS.map(line => {
+    const [left, meaning = ""] = line.split("|").map(s => s.trim());
+    const [article, ...rest] = left.split(/\s+/);
+    return { article: article.toLowerCase(), noun: rest.join(" "), meaning };
+  }).filter(c => (c.article === "de" || c.article === "het") && c.noun);
+
+  const $ = id => document.getElementById(id);
+  let deck = [], current = null, answered = false, right = 0, wrong = 0;
+
+  function shuffle(a) {
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function updateStatus() {
+    $("status").textContent = `${deck.length} left · ✓ ${right} · ✗ ${wrong}`;
+  }
+
+  function next() {
+    if (deck.length === 0) {
+      deck = shuffle([...cards]);
+      right = wrong = 0;
+    }
+    current = deck.shift();
+    answered = false;
+    $("card").classList.remove("flipped");
+    $("front-noun").textContent = current.noun;
+    $("front-meaning").textContent = current.meaning;
+    $("answer-buttons").hidden = false;
+    $("next-buttons").hidden = true;
+    updateStatus();
+  }
+
+  function reveal(guess) {
+    if (answered) return;
+    answered = true;
+    // Back is filled only on reveal, so the answer never shows while flipping.
+    $("back-noun").textContent = current.noun;
+    $("back-article").textContent = current.article;
+    $("verdict").textContent = "";
+    $("card").style.setProperty("--accent", `var(--${current.article})`);
+    if (guess) {
+      const ok = guess === current.article;
+      ok ? right++ : wrong++;
+      $("verdict").textContent = ok ? "✓ Goed!" : `✗ Not “${guess}”`;
+      $("verdict").style.color = ok ? "#16a34a" : "#dc2626";
+      // Missed cards go back into the deck a few cards later.
+      if (!ok) deck.splice(Math.min(3, deck.length), 0, current);
+    }
+    $("card").classList.add("flipped");
+    $("answer-buttons").hidden = true;
+    $("next-buttons").hidden = false;
+    updateStatus();
+  }
+
+  $("btn-de").onclick = () => reveal("de");
+  $("btn-het").onclick = () => reveal("het");
+  $("btn-next").onclick = next;
+  $("card").onclick = () => answered ? next() : reveal(null);
+  document.addEventListener("keydown", e => {
+    const k = e.key.toLowerCase();
+    if (k === "d") reveal("de");
+    else if (k === "h") reveal("het");
+    else if (k === " " || k === "enter") { e.preventDefault(); answered ? next() : reveal(null); }
+  });
+
+  if (cards.length) next();
+  else $("status").textContent = "No words yet — add some to words.js";
+</script>
+</body>
+</html>
