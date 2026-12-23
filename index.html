@@ -66,7 +66,7 @@
     <button id="btn-next">Next →</button>
   </div>
 
-  <div class="hint">Keys: D = de · H = het · Space = flip / next. Missed words come back later.</div>
+  <div class="hint">Keys: D = de · H = het · Space = flip / next. Rounds of 20 random words; missed words come back later in the round.</div>
 
 <script src="words.js"></script>
 <script>
@@ -77,7 +77,8 @@
   }).filter(c => (c.article === "de" || c.article === "het") && c.noun);
 
   const $ = id => document.getElementById(id);
-  let deck = [], current = null, answered = false, right = 0, wrong = 0;
+  const ROUND_SIZE = 20;
+  let deck = [], current = null, answered = false, roundSize = 0, missed = new Set(), done = false;
 
   function shuffle(a) {
     for (let i = a.length - 1; i > 0; i--) {
@@ -88,14 +89,34 @@
   }
 
   function updateStatus() {
-    $("status").textContent = `${deck.length} left · ✓ ${right} · ✗ ${wrong}`;
+    $("status").textContent = `${deck.length} left · ✗ ${missed.size} missed`;
+  }
+
+  function newRound() {
+    deck = shuffle([...cards]).slice(0, ROUND_SIZE);
+    roundSize = deck.length;
+    missed = new Set();
+    done = false;
+    $("btn-next").textContent = "Next →";
+    next();
+  }
+
+  function finishRound() {
+    done = true;
+    answered = true;
+    const firstTry = roundSize - missed.size;
+    $("card").classList.remove("flipped");
+    $("front-noun").textContent = "Klaar!";
+    $("front-meaning").textContent = `${firstTry} of ${roundSize} right first time`;
+    $("status").textContent = "Round complete";
+    $("answer-buttons").hidden = true;
+    $("next-buttons").hidden = false;
+    $("btn-next").textContent = "New round";
   }
 
   function next() {
-    if (deck.length === 0) {
-      deck = shuffle([...cards]);
-      right = wrong = 0;
-    }
+    if (done) return newRound();
+    if (deck.length === 0) return finishRound();
     current = deck.shift();
     answered = false;
     $("card").classList.remove("flipped");
@@ -116,7 +137,7 @@
     $("card").style.setProperty("--accent", `var(--${current.article})`);
     if (guess) {
       const ok = guess === current.article;
-      ok ? right++ : wrong++;
+      if (!ok) missed.add(current);
       $("verdict").textContent = ok ? "✓ Goed!" : `✗ Not “${guess}”`;
       $("verdict").style.color = ok ? "#16a34a" : "#dc2626";
       // Missed cards go back into the deck a few cards later.
@@ -139,7 +160,7 @@
     else if (k === " " || k === "enter") { e.preventDefault(); answered ? next() : reveal(null); }
   });
 
-  if (cards.length) next();
+  if (cards.length) newRound();
   else $("status").textContent = "No words yet — add some to words.js";
 </script>
 </body>
