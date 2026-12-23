@@ -8,4 +8,9 @@ const WORDS = [
   "het vliegtuig | airplane",
   "het jaar | year",
   "de rugzak | backpack",
+  "het gebouw | building",
+  "het briefje | note",
+  "de vrouw | woman",
+  "de ruimte | space, room",
+  "de beschikking | disposal (ter beschikking)",
 ];
