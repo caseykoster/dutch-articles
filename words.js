@@ -13,4 +13,6 @@ const WORDS = [
   "de vrouw | woman",
   "de ruimte | space, room",
   "de beschikking | disposal (ter beschikking)",
+  "het huurautocentrum | car rental center",
+  "het eind | end",
 ];
